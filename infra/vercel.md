@@ -31,6 +31,7 @@ preflights and the cron GET all return 401.
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | key JSON for SA `clip-note-vercel` (legacy name, cannot be renamed) (`roles/datastore.user`). Written to `/tmp/sa.json` at boot and exported as `GOOGLE_APPLICATION_CREDENTIALS`; used by Firebase Admin and Firestore |
 | `GOOGLE_CLOUD_PROJECT` | `weekly-updates-automation` |
 | `WORKER_URL` | stable production alias, e.g. `https://<project>.vercel.app` (no trailing slash) |
+| `PUBLIC_API_URL` | optional; this backend's public origin, used by the Claude connector as its sign-in address. Defaults to `WORKER_URL`. `{PUBLIC_API_URL}/mcp` must equal the URL in `claude-plugin/keeps/.mcp.json` |
 | `WORKER_SECRET` | random string; authenticates the self-dispatch to `/api/process*`. Empty disables the route (fail closed) and enables the local inline dev path |
 | `CRON_SECRET` | random string; Vercel sends it as `Authorization: Bearer` to the cron route |
 | `TMDB_BEARER`, `APIFY_TOKEN`, `JINA_API_KEY` | enrichment / scraping. Without `APIFY_TOKEN`, Instagram reels are never watched; every IG note is caption-only |

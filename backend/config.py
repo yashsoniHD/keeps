@@ -64,6 +64,13 @@ class Settings:
     WORKER_SECRET: str = os.getenv("WORKER_SECRET", "")
     CRON_SECRET: str = os.getenv("CRON_SECRET", "")
 
+    # --- Claude connector (services/mcp_server.py). PUBLIC_API_URL is this backend's public
+    # origin: it is the OAuth issuer and `{PUBLIC_API_URL}/mcp` must equal the URL users enter
+    # in Claude, so changing host means editing claude-plugin/keeps/.mcp.json and reconnecting.
+    PUBLIC_API_URL: str = (os.getenv("PUBLIC_API_URL") or os.getenv("WORKER_URL")
+                           or "http://localhost:8080").rstrip("/")
+    APP_URL: str = os.getenv("APP_URL", "https://keeps.web.app").rstrip("/")
+
     TEMP_DOWNLOAD_DIR: str = os.getenv("TEMP_DOWNLOAD_DIR", "/tmp/keeps_downloads")
 
     # Cost guardrails (budget ~$360 total).

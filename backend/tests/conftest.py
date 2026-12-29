@@ -11,10 +11,14 @@ except Exception:  # pragma: no cover — firestore absent in a minimal env
 
 def _match_filter(doc: dict, field: str, op: str, val) -> bool:
     """Evaluate one where() clause against a doc. Supports the ops the code under test uses:
-    "==" and "array_contains" (membership in a list-valued field)."""
+    "==", ">=", "<" and "array_contains" (membership in a list-valued field)."""
     if op == "array_contains":
         cur = doc.get(field)
         return isinstance(cur, (list, tuple)) and val in cur
+    if op in (">=", "<"):
+        cur = doc.get(field)
+        return cur is not None and (cur >= val if op == ">=" else cur < val)
+    assert op == "==", f"FakeDb does not support {op}"
     return doc.get(field) == val
 
 
@@ -185,6 +189,9 @@ class FakeTransaction:
     def set(self, ref, data, merge=False):
         base = self._db.docs.get(ref._key, {}) if merge else {}
         self._db.docs[ref._key] = {**base, **_resolve_transforms(base, data)}
+
+    def delete(self, ref):
+        self._db.docs.pop(ref._key, None)
 
     def update(self, ref, data):
         base = self._db.docs.get(ref._key, {})

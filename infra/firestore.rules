@@ -22,6 +22,9 @@ service cloud.firestore {
     // Backend-only collections: PATs, rate-limit counters, global kill switch, TMDB cache,
     // acquisition (scrape metadata) cache.
     match /shortcut_tokens/{id} { allow read, write: if false; }
+    // Claude connector: one-time sign-in codes and per-connection token hashes.
+    match /oauth_codes/{id}     { allow read, write: if false; }
+    match /oauth_grants/{id}    { allow read, write: if false; }
     match /usage/{id}           { allow read, write: if false; }
     match /system/{id}          { allow read, write: if false; }
     match /tmdb_cache/{id}      { allow read, write: if false; }

@@ -22,4 +22,4 @@ is `src/routes/__root.tsx`.
 
 ## Current routes
 
-`index` (Library), `notes.$noteId`, `search`, `settings`, `share`, `login`. UI lives in `src/keeps/`; routes stay thin.
+`index` (Library), `notes.$noteId`, `search`, `settings`, `share`, `login`, `connect` (Claude consent screen). UI lives in `src/keeps/`; routes stay thin.

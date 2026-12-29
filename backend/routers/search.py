@@ -83,11 +83,9 @@ async def _enforce_search_caps(db, user_id: str) -> None:
     await _bump(transaction)
 
 
-@router.get("/search")
-async def search(
-    q: str = Query(..., max_length=200),
-    user_id: str = Depends(require_user),
-):
+async def find_notes(user_id: str, q: str) -> list[dict]:
+    """Ranked, deduped hits (no thumbnails) over the user's own notes. Counts against the daily
+    search cap. Shared by GET /api/search and the Claude connector."""
     q = q.strip()
     if len(q) < MIN_QUERY_LEN:
         raise HTTPException(400, f"Query must be at least {MIN_QUERY_LEN} characters.")
@@ -124,7 +122,16 @@ async def search(
         if d["id"] not in seen:
             seen.add(d["id"])
             results.append(d)
-    results = results[: settings.SEARCH_LIMIT]
+    return results[: settings.SEARCH_LIMIT]
+
+
+@router.get("/search")
+async def search(
+    q: str = Query(..., max_length=200),
+    user_id: str = Depends(require_user),
+):
+    results = await find_notes(user_id, q)
+    db = get_db()
     # Thumbnails (<=40 KB each) are fetched only for the final hits, not the 500-note keyword scan.
     try:
         refs = [db.collection("notes").document(r["id"]) for r in results if not r.get("cover_thumb")]
