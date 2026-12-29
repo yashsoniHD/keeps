@@ -1,0 +1,8 @@
+{
+  "name": "keeps",
+  "displayName": "Keeps",
+  "version": "1.0.0",
+  "description": "Ask Claude about the links and notes you saved in Keeps. Read-only: Claude can search and read your notes, never change them.",
+  "author": { "name": "Keeps", "url": "https://keeps.web.app" },
+  "homepage": "https://keeps.web.app"
+}

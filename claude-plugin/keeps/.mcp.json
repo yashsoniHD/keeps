@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "keeps": {
+      "type": "http",
+      "url": "https://keeps-api-yashsoni102-progs-projects.vercel.app/mcp"
+    }
+  }
+}

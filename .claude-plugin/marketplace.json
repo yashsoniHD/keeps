@@ -1,0 +1,12 @@
+{
+  "name": "keeps",
+  "description": "The Keeps plugin for Claude.",
+  "owner": { "name": "Keeps", "url": "https://keeps.web.app" },
+  "plugins": [
+    {
+      "name": "keeps",
+      "source": "./claude-plugin/keeps",
+      "description": "Ask Claude about the links and notes you saved in Keeps."
+    }
+  ]
+}

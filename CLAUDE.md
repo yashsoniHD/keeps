@@ -25,6 +25,7 @@ Open item: a paywall before public launch (the weekly digest is dropped). Retent
 | Firebase web app | "Clip Note" (legacy display name) `1:674775099277:web:5a3293c1c0b570e392bfc4` |
 | Models | See "Models" below. All env-overridable in `backend/config.py`. |
 | TMDB (note enrichment) | `TMDB_BEARER` env on Vercel = TMDB v4 Read Access Token. Empty = enrichment no-op. Free API; "Streaming data by JustWatch" credit is mandatory wherever providers render. |
+| Claude plugin | `claude-plugin/keeps/` (this repo is also its marketplace: `.claude-plugin/marketplace.json`). Connector URL = `{PUBLIC_API_URL}/mcp` |
 | Billing budget | "Clip Note credits guard" (legacy name) ₹30,000 (50/80/100% alerts) |
 
 ---
@@ -63,6 +64,7 @@ Key decisions:
 - **A save never fails just because the video was missing**: the note is built from caption + cover and marked thin.
 - **Search** queries `notes` directly: keyword substring on title/summary (`.select()` projection, 3-char minimum) + Firestore `find_nearest` on `notes.embedding` (user_id filter). No separate index collection.
 - **Cost guardrails are mandatory**: per-user daily ingest/search caps, per-user note cap, global daily spend counter (`system/usage-{date}`), `APIFY_DAILY_GLOBAL_CAP`, SSRF guard on every outbound fetch (`services/net_guard.py`).
+- **Claude connector** (`services/mcp_server.py`, `services/mcp_oauth.py`): read-only MCP tools at `/mcp`, OAuth sign-in through `keeps.web.app/connect`. The user always comes from the token, never a tool argument. Connector tokens open only `/mcp`; shortcut `cn_` tokens don't open it. Codes can only be sent to Claude's callback or localhost.
 - **URL canonicalization** (`services/url_utils.py`) strips tracking params; IG/FB `/share/` links resolve in `sources.acquire`.
 
 ---
@@ -92,6 +94,8 @@ notes/{note_id}      user_id, content_type, title, ai_summary, source_url, sourc
                      embedding_version, created_at, updated_at
 jobs/{job_id}        user_id, url, status, note_id, error, attempt_count, created_at, updated_at
 shortcut_tokens/{id} user_id, token_hash (bcrypt), label, created_at, last_used_at   (backend-only)
+oauth_codes/{hash}   one-time Claude sign-in codes, 5 min                            (backend-only)
+oauth_grants/{id}    user_id, label, access/refresh token hashes, last_used_at       (backend-only)
 usage/{uid}-{date}   ingest_count, search_count          (backend-only rate limits)
 system/usage-{date}  global daily note count + spend      (backend-only kill switch)
 tmdb_cache/{key}     TMDB details/providers, 24 h         (backend-only)
@@ -110,14 +114,15 @@ Note templates (`frontend/src/keeps/templates/`, picked by `NoteBody`, which fal
 backend/
   main.py, config.py
   routers/   ingest, process (worker + sweep), notes (PATCH/DELETE/reextract), search,
-             categories (list, delete-with-retag), tokens, client_errors, health
+             categories (list, delete-with-retag), tokens, connections (Claude: approve/list/disconnect),
+             client_errors, health
   services/  firebase, gemini (OpenRouter _chat, extract, extract_from_video, classify),
-             embeddings, usage_meter, dispatch, worker_auth, url_utils, net_guard, enrich (TMDB),
+             mcp_server + mcp_oauth (Claude connector), embeddings, usage_meter, dispatch, worker_auth, url_utils, net_guard, enrich (TMDB),
              apify, sources/ (youtube, social_video, product, reddit, twitter, generic ...)
   models/note.py
   scripts/   verify_apify.py, reindex_embeddings.py, ab_baseline.py
   Dockerfile.vercel, vercel.json (daily sweep cron), requirements.txt, tests/
-frontend/    Vite SPA. routes/ (index=Library, notes.$noteId, search, settings, share, login);
+frontend/    Vite SPA. routes/ (index=Library, notes.$noteId, search, settings, share, login, connect);
              src/keeps/ (view.ts NoteView/Block, toView.ts + toView.check.ts, ui.tsx primitives incl. Sheet,
                Library, CaptureSheet, NoteActions, Onboarding, Guide, noteCache, useEdgeSwipeBack,
                useSearchShortcut, templates/*, keeps.css (--k-* vars) + templates.css + motion.css);
@@ -149,6 +154,8 @@ curl -H "Authorization: Bearer $CRON_SECRET" https://<alias>/api/process/sweep  
 
 - **Vercel limits a request to 300 s.** The worker is one request; `JOB_DEADLINE_S=270`; `CLAIM_STALE_SECONDS` 6 min. Hobby cron is daily.
 - **Deployment Protection must allow the production alias**, or self-POST, CORS preflight and cron all 401.
+- **Changing the backend host breaks the Claude connector** until `PUBLIC_API_URL`, `claude-plugin/keeps/.mcp.json` (bump `plugin.json` version) and each user's connection are updated: Claude requires the OAuth `resource` to equal the URL it was given.
+- **`app.mount("/", mcp_app)` must stay last in `main.py`**: it is a catch-all.
 - **Worker must be idempotent**: duplicate dispatches hit `_claim_job` (409); completed = no-op; permanent failures are marked `failed`, not 5xx.
 - **Video request size**: a 25 MB mp4 is ~33 MB base64. `VIDEO_MAX_BYTES` stays 25 MB (Gemini accepted an 80 MB body in the spike); a hard ~120 s `VIDEO_CALL_TIMEOUT_S` lets a fallback fire on timeout if a chain has more than one model.
 - **Without `APIFY_TOKEN`, Instagram reels are never watched; every IG note is caption-only (thin).**

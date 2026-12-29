@@ -1,7 +1,15 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/contexts/auth-context";
-import { createToken, listTokensCached, revokeToken, type ShortcutToken } from "@/lib/api";
+import {
+  createToken,
+  disconnectApp,
+  listConnections,
+  listTokensCached,
+  revokeToken,
+  type Connection,
+  type ShortcutToken,
+} from "@/lib/api";
 import { useTheme, type Theme } from "@/lib/theme";
 import {
   getInstallPrompt,
@@ -123,6 +131,7 @@ function Settings() {
           </section>
 
           <ConnectPhone />
+          <ConnectedApps />
 
           <button type="button" className="setting-row full-button" onClick={() => setGuide(true)}>
             <span className="row">
@@ -170,6 +179,58 @@ function Settings() {
         </Sheet>
       )}
     </div>
+  );
+}
+
+// Apps allowed to read the user's notes (Claude). Connecting starts in Claude, so this only
+// appears once there is something to disconnect.
+function ConnectedApps() {
+  const { user } = useAuth();
+  const [apps, setApps] = useState<Connection[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(() => {
+    if (!user) return;
+    listConnections()
+      .then(setApps)
+      .catch(() => setError("Couldn't load connected apps. Refresh to retry."));
+  }, [user]);
+  useEffect(refresh, [refresh]);
+
+  const handleDisconnect = (id: string) => {
+    setError(null);
+    disconnectApp(id)
+      .then(refresh)
+      .catch(() => {
+        setError("Couldn't disconnect that app. Refresh and try again.");
+        refresh();
+      });
+  };
+
+  if (!apps.length && !error) return null;
+  return (
+    <section aria-labelledby="apps-heading">
+      <h2 id="apps-heading">Connected apps</h2>
+      {apps.map((a) => (
+        <div key={a.id} className="setting-row">
+          <span>
+            {a.label}
+            <small>
+              Can read your notes. Connected {new Date(a.created_at).toLocaleDateString()}.
+            </small>
+          </span>
+          <button
+            type="button"
+            className="secondary small"
+            aria-label={`Disconnect ${a.label}`}
+            onClick={() => handleDisconnect(a.id)}
+          >
+            Disconnect
+          </button>
+        </div>
+      ))}
+      {error && <p className="error-text">{error}</p>}
+    </section>
   );
 }
 

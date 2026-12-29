@@ -192,3 +192,33 @@ export async function revokeToken(id: string): Promise<void> {
   if (!res.ok) throw new Error("Couldn't revoke token.");
   invalidateCache("tokens:"); // the cached PAT list is now stale
 }
+
+// --- Connected apps (Claude reading the user's notes; backend/services/mcp_oauth.py) ---
+
+export interface Connection {
+  id: string;
+  label: string;
+  created_at: string;
+  last_used_at: string;
+}
+
+export async function approveConnection(request: string): Promise<string> {
+  const res = await apiFetch("/api/connections/approve", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ request }),
+  });
+  if (!res.ok) throw new Error(await errorDetail(res, "Couldn't connect. Please try again."));
+  return (await res.json()).redirect_url;
+}
+
+export async function listConnections(): Promise<Connection[]> {
+  const res = await apiFetch("/api/connections");
+  if (!res.ok) throw new Error("Couldn't load connected apps.");
+  return res.json();
+}
+
+export async function disconnectApp(id: string): Promise<void> {
+  const res = await apiFetch(`/api/connections/${id}`, { method: "DELETE" });
+  if (!res.ok) throw new Error("Couldn't disconnect.");
+}
